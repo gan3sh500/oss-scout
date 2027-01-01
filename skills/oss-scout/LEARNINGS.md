@@ -1,0 +1,32 @@
+# OSS Scout Learnings (Verified Repo Quirks & Calibration Log)
+
+Append every new repo policy, false positive, or calibration insight discovered while manually cross-checking `oss-scout`.
+
+## Verified Repo Policies (2026-12-31)
+
+- **`huggingface/kernels` & `huggingface/kernels-community`**:
+  - Uses `.github/VOUCHED.td` vouch gate — PRs from non-vouched contributors are auto-closed. Always open a concise issue first and wait for maintainer approval.
+  - Fastest vouch/pull path: reference an explicit maintainer request on a `huggingface/transformers` PR/issue (e.g., `kernels-community#1449` referencing `transformers#52248`, `kernels-community#1462` referencing `transformers#40170`).
+  - Keep descriptions concise and in plain English; fill out LLM disclosure honestly.
+- **`huggingface/transformers`**:
+  - Many models generate `modeling_*.py` from `modular_*.py` — always edit `modular_*.py` and regenerate.
+  - Respect pure-PyTorch vs. Hub-kernel boundaries (`@use_kernel_forward_from_hub` / `kernels-community`).
+  - Check open PRs even when issues look empty (e.g., `FlexAttention` PR `#51421` already covered Inkling-2 relative attention; 0-comment bug issues like `#52518`, `#52358`, `#52297` already had same-day open PRs in their timeline).
+- **`huggingface/peft`, `huggingface/diffusers`, `huggingface/trl`**:
+  - Most recent open bug issues are filed by contributors who already have a fix ready on their fork and are waiting for `/peft-triage approved` or maintainer confirmation. Always read the bottom of the issue body before assuming an issue is unclaimed.
+- **`fla-org/flash-linear-attention`**:
+  - No vouch gate; merges 6–10 PRs/day (surgical masking/OOB fixes and GDN/KDA perf PRs merge in 1–2 days).
+  - **`AGENTS.md` explicitly forbids** AI/assistant identities in branch names, commit messages, PR titles/bodies, or `Co-Authored-By` trailers.
+  - **PR template requires** same-hardware before/after benchmark numbers (dense + varlen) even for neutral kernel bug fixes.
+  - **Policy `#2216`**: Declines FP16-only numerical fixes.
+  - Audit sibling backends (`backends/triton_ascend/`) when patching shared ops (`fla/ops/common/`, `fla/ops/gated_delta_rule/`).
+  - `gh pr edit` fails due to classic Projects; use `gh api -X PATCH repos/fla-org/flash-linear-attention/pulls/<N>`.
+- **`linkedin/Liger-Kernel`**:
+  - Check here before building fused LLM/RL loss or norm kernels (already includes `LigerMHC`, `LigerFusedLinearGRPOLoss`, `LigerFusedLinearCrossEntropy`, `LigerRMSNorm`, etc.).
+- **`pytorch/torchtitan`**:
+  - Already owns distributed Triton symmetric-MM Muon kernels (`DistMuon` + FlexShard).
+
+## Known Heuristic Limitations (Manual Cross-Check Required)
+
+1. `oss-scout scan` only checks the target repo — it does **not** automatically search adjacent repos (`Liger-Kernel`, `FLA`, `torchtitan`, `finegrained-kernels`) or unlinked PRs whose title doesn't cross-reference the issue. Always run `gh pr list --search <keywords>` manually.
+2. Self-claim regexes catch common English phrasings but can miss subtle wording (e.g., *"plan to work on this next week"*) or false-positive on quotes. Always read the issue body & comments yourself before acting on a `GREEN` verdict.

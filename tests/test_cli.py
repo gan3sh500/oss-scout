@@ -1,0 +1,68 @@
+from oss_scout.cli import (
+    analyze_governance_texts,
+    analyze_issue_data,
+    classify_pr_title,
+    detect_self_claims,
+)
+
+
+def test_detect_self_claims():
+    assert detect_self_claims("I have a fix ready and can open a PR if approved.")
+    assert detect_self_claims("I'd like to provide the PR myself once a maintainer adds /peft-triage approved.")
+    assert detect_self_claims("I reproduced this. No PR yet.") == []
+
+
+def test_analyze_governance_fla_style():
+    gov = analyze_governance_texts(
+        contributing="Run pytest and benchmarks.",
+        agents="Do not include tool or assistant identities in branch names, commit messages, PR titles/bodies.",
+        pr_template="## Benchmark / NCU\nInclude before/after table.\nExceeds 500 changed lines",
+        has_vouched_file=False,
+    )
+    assert gov["vouch_gated"] is False
+    assert gov["ai_policy"] == "forbid_notices_and_trailers"
+    assert gov["requires_benchmarks"] is True
+    assert gov["max_pr_lines"] == 500
+
+
+def test_analyze_governance_kernels_style():
+    gov = analyze_governance_texts(
+        contributing="Always open an issue first. PRs from contributors who are not vouched are automatically closed. Fill out the LLM disclosure.",
+        agents=None,
+        pr_template=None,
+        has_vouched_file=True,
+    )
+    assert gov["vouch_gated"] is True
+    assert gov["issue_first"] is True
+    assert gov["ai_policy"] == "require_disclosure"
+
+
+def test_analyze_issue_data_verdicts():
+    # Open linked PR -> RED
+    res = analyze_issue_data(
+        {"number": 1, "title": "Bug", "author": {"login": "u"}, "body": "breaks", "comments": []},
+        [{"event": "cross-referenced", "source": {"issue": {"number": 2, "state": "open", "pull_request": {}}}}],
+    )
+    assert res["verdict"] == "RED"
+
+    # Self-claim in body -> RED
+    res = analyze_issue_data(
+        {"number": 3, "title": "Bug", "author": {"login": "u"}, "body": "I have a fix ready.", "comments": []},
+        [],
+    )
+    assert res["verdict"] == "RED"
+
+    # Unclaimed, 0 PRs -> GREEN
+    res = analyze_issue_data(
+        {"number": 4, "title": "Bug", "author": {"login": "u"}, "body": "Crash repro.", "comments": []},
+        [],
+        author_pr_count=0,
+    )
+    assert res["verdict"] == "GREEN"
+
+
+def test_classify_pr_title():
+    assert classify_pr_title("[Fix] Mask padded lanes") == "fix"
+    assert classify_pr_title("[Perf] Fuse forward state updates") == "perf"
+    assert classify_pr_title("docs: update README") == "docs"
+    assert classify_pr_title("Add ZONOS3-Mini") == "feat"
