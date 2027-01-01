@@ -42,3 +42,6 @@ Append every new repo policy, false positive, or calibration insight discovered 
 - **2026-12-31 (`fla-org/flash-linear-attention#2267` / `#2251` & blacklist policy)**:
   - **Review blacklist policy**: FLA explicitly warns and then blacklists accounts that submit PRs violating `#2216` / non-real-problem rules (saw `#2332` and `#2133` auto-closed for this). Added `has_blacklist_policy` + `extract_hard_rules()` to `oss-scout governance`.
   - **Unlinked open PRs**: `#2251` was opened *before* `#2267`, so it never appeared in `#2267`'s timeline. Added `extract_title_identifiers()` + open-PR matching to `oss-scout check-issue`.
+- **2026-12-31 (`vllm-project/vllm#79367` & `#79457`)**:
+  - `scan` marked both as `GREEN` even though commenters wrote *"I'd like to take this and send a fix"* (`#79367`) and *"I'd like to take this on... I'll prepare a fix"* (`#79457`). Added those claim phrases (`like to take this`, `take this on/up`, `pick this up`, `send a fix`, `I'll fix it`, `prepare a fix`) to `SELF_CLAIM_PATTERNS`.
+  - Also added `docs/contributing/README.md` (vLLM) and `.github/PULL_REQUEST_TEMPLATE/default.md` (PyTorch) fallback paths to `governance`.

@@ -21,6 +21,13 @@ SELF_CLAIM_PATTERNS = [
     r"\bmy fix is ready\b",
     r"\bbranch in my fork\b",
     r"\bi'?ll take this\b",
+    r"\blike to take this\b",
+    r"\btake this (one )?(on|up)\b",
+    r"\bpick this (one )?up\b",
+    r"\bsend a fix\b",
+    r"\bi'?ll fix (it|this)\b",
+    r"\bi'?ll prepare a fix\b",
+    r"\bprepare a (minimal )?fix\b",
     r"\bi'?m working on (it|this)\b",
     r"\bwork on this issue\b",
     r"\bassign (it|this|the issue) to me\b",
@@ -688,10 +695,16 @@ def cmd_readiness(repo: str, issue: int | None) -> int:
 
 
 def cmd_governance(repo: str, as_json: bool) -> int:
-    contributing = _gh_file_text(repo, "CONTRIBUTING.md")
+    contributing = (
+        _gh_file_text(repo, "CONTRIBUTING.md")
+        or _gh_file_text(repo, "docs/contributing/README.md")
+        or _gh_file_text(repo, ".github/CONTRIBUTING.md")
+    )
     agents = _gh_file_text(repo, "AGENTS.md")
-    pr_template = _gh_file_text(repo, ".github/pull_request_template.md") or _gh_file_text(
-        repo, ".github/PULL_REQUEST_TEMPLATE.md"
+    pr_template = (
+        _gh_file_text(repo, ".github/pull_request_template.md")
+        or _gh_file_text(repo, ".github/PULL_REQUEST_TEMPLATE.md")
+        or _gh_file_text(repo, ".github/PULL_REQUEST_TEMPLATE/default.md")
     )
     has_vouched = _gh_path_exists(repo, ".github/VOUCHED.td")
     result = {"repo": repo, **analyze_governance_texts(contributing, agents, pr_template, has_vouched)}

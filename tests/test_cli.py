@@ -14,6 +14,8 @@ from oss_scout.cli import (
 def test_detect_self_claims():
     assert detect_self_claims("I have a fix ready and can open a PR if approved.")
     assert detect_self_claims("I'd like to provide the PR myself once a maintainer adds /peft-triage approved.")
+    assert detect_self_claims("I'd like to take this and send a fix.")
+    assert detect_self_claims("I'd like to take this on. I'll prepare a fix with a regression test.")
     assert detect_self_claims("I reproduced this. No PR yet.") == []
 
 
