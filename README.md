@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.webp" alt="oss-scout logo" width="420" />
+</p>
+
 # oss-scout
 
 A lightweight CLI and reusable **Agent Skill** for contributing to large open-source repositories without generating noise for maintainers.
