@@ -58,3 +58,6 @@ Append every new repo policy, false positive, or calibration insight discovered 
 - **2026-12-31 (`flashinfer-ai/flashinfer#11650` & `pytorch/ao`)**:
   - `flashinfer#11650` (title: `min_p_sampling_from_probs`) returned `GREEN` because the unlinked open PR `#10973` (from Dec 16, >100 PRs back) used the C++ kernel name `MinPSamplingFromProbKernel` from the issue body — upgraded `check-issue` to extract backticked body symbols (`extract_issue_identifiers`) and search all open PRs via `--search "id1 OR id2"`.
   - `pytorch/ao` is in **maintenance mode** (banner in `README.md` + `jerryzh168` on `#4614`) — upgraded `governance` to scan `README.md` for maintenance-mode / deprecation notices.
+- **2026-12-31 (`allenai/OLMo-core#941` & `#685`)**:
+  - `#941` returned `GREEN` even though it was **assigned to `AkshitaB`** (`assignees` was not fetched by `check-issue` or `scan`) — added `assignees` to both commands so assigned issues always downgrade to `YELLOW` and display `(assigned: ...)`.
+  - `#685` returned `GREEN` because `"fix provided in a PR"` was in the issue **title**, not the body — `analyze_issue_data` and `scan` now run `detect_self_claims` on `title + body` and match `fix provided in a pr`.

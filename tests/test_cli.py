@@ -110,6 +110,29 @@ def test_analyze_issue_data_verdicts():
     assert res["verdict"] == "YELLOW"
     assert detect_synthetic_repro("g = -1e37; b = 1e37") == ["1e37"]
 
+    # Assigned issue -> YELLOW (never silently GREEN)
+    res_assigned = analyze_issue_data(
+        {
+            "number": 6,
+            "title": "Bug",
+            "author": {"login": "u"},
+            "assignees": [{"login": "maintainer1"}],
+            "body": "Crash repro.",
+            "comments": [],
+        },
+        [],
+        author_pr_count=0,
+    )
+    assert res_assigned["verdict"] == "YELLOW"
+    assert res_assigned["assignees"] == ["maintainer1"]
+
+    # Title self-claim ("fix provided in a PR") -> RED
+    res_title_claim = analyze_issue_data(
+        {"number": 7, "title": "Bug, fix provided in a PR", "author": {"login": "u"}, "body": "details", "comments": []},
+        [],
+    )
+    assert res_title_claim["verdict"] == "RED"
+
 
 def test_classify_pr_title():
     assert classify_pr_title("[Fix] Mask padded lanes") == "fix"

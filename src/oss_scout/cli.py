@@ -29,6 +29,7 @@ SELF_CLAIM_PATTERNS = [
     r"\bi'?ll prepare a fix\b",
     r"\bprepare a (minimal )?fix\b",
     r"\bprepared a (minimal )?(fix|patch)\b",
+    r"\bfix provided in a pr\b",
     r"\bi'?m working on (it|this)\b",
     r"\bwork on this issue\b",
     r"\bassign (it|this|the issue) to me\b",
@@ -312,9 +313,11 @@ def analyze_issue_data(
                         }
                     )
 
+    title = issue.get("title") or ""
     body = issue.get("body") or ""
     comments = issue.get("comments") or []
-    body_claims = detect_self_claims(body)
+    assignees = [a.get("login", "unknown") for a in (issue.get("assignees") or []) if isinstance(a, dict)]
+    body_claims = detect_self_claims(title + "\n" + body)
     synthetic_hits = detect_synthetic_repro(body)
     comment_claims: list[dict[str, Any]] = []
     for c in comments:
@@ -335,9 +338,12 @@ def analyze_issue_data(
     elif body_claims or comment_claims:
         verdict = "RED"
         if body_claims:
-            reasons.append(f"Issue body contains self-claim phrase(s): {body_claims[:3]}")
+            reasons.append(f"Issue title/body contains self-claim phrase(s): {body_claims[:3]}")
         if comment_claims:
             reasons.append(f"Comment(s) contain claim phrase(s) by {[c['author'] for c in comment_claims]}")
+    elif assignees:
+        verdict = "YELLOW"
+        reasons.append(f"Issue is assigned to {assignees} — check with assignee before coding or opening a PR.")
     elif linked_prs:
         verdict = "YELLOW"
         reasons.append(f"{len(linked_prs)} closed/merged linked PR(s) in timeline — check why previous attempt closed.")
@@ -351,7 +357,10 @@ def analyze_issue_data(
         reasons.append(f"Active discussion ({len(comments)} comments) — read thread carefully before coding.")
     else:
         verdict = "GREEN"
-        reasons.append("No linked PRs in timeline and no self-claim phrases detected.")
+        reasons.append("No linked PRs in timeline, no assignees, and no self-claim phrases detected.")
+
+    if assignees and verdict == "RED":
+        reasons.append(f"Also assigned to {assignees}.")
 
     if synthetic_hits and verdict != "YELLOW":
         reasons.append(
@@ -366,8 +375,9 @@ def analyze_issue_data(
 
     return {
         "number": issue.get("number"),
-        "title": issue.get("title", ""),
+        "title": title,
         "author": (issue.get("author") or {}).get("login", "unknown"),
+        "assignees": assignees,
         "comment_count": len(comments),
         "linked_prs": linked_prs,
         "body_claims": body_claims,
@@ -821,7 +831,7 @@ def cmd_check_issue(repo: str, number: int, as_json: bool) -> int:
         "--repo",
         repo,
         "--json",
-        "number,title,author,body,comments,state,labels",
+        "number,title,author,assignees,body,comments,state,labels",
     )
     timeline = _gh_json("api", f"repos/{repo}/issues/{number}/timeline")
     author = (issue.get("author") or {}).get("login")
@@ -892,8 +902,9 @@ def cmd_check_issue(repo: str, number: int, as_json: bool) -> int:
         return 0
 
     print(f"=== {repo}#{number}: [{result['verdict']}] {result['title']} ===")
+    assignee_str = f" | Assignees: {', '.join(result['assignees'])}" if result["assignees"] else ""
     print(
-        f"  Author: {result['author']} | Comments: {result['comment_count']} | "
+        f"  Author: {result['author']}{assignee_str} | Comments: {result['comment_count']} | "
         f"Linked PRs: {len(result['linked_prs'])} | Unlinked open PRs: {len(result['unlinked_open_prs'])}"
     )
     for pr in result["linked_prs"]:
@@ -916,14 +927,14 @@ def cmd_scan(repo: str, limit: int, include_features: bool, as_json: bool) -> in
         "--limit",
         str(limit),
         "--json",
-        "number,title,author,body,comments,createdAt,labels",
+        "number,title,author,assignees,body,comments,createdAt,labels",
     )
     candidates: list[dict[str, Any]] = []
     for iss in issues:
         if not include_features and FEATURE_TITLE_RE.search(iss.get("title", "")):
             continue
-        # Quick pre-filter on body/comments before calling timeline API
-        body_claims = detect_self_claims(iss.get("body") or "")
+        # Quick pre-filter on title/body/comments before calling timeline API
+        body_claims = detect_self_claims((iss.get("title") or "") + "\n" + (iss.get("body") or ""))
         if body_claims:
             continue
         if any(detect_self_claims(c.get("body") or "") for c in (iss.get("comments") or [])):
@@ -942,7 +953,8 @@ def cmd_scan(repo: str, limit: int, include_features: bool, as_json: bool) -> in
 
     print(f"=== Scan: {repo} (scanned {len(issues)}, {len(candidates)} candidate(s)) ===")
     for c in candidates:
-        print(f"  [{c['verdict']:6s}] #{c['number']} [{c['createdAt']}, {c['comment_count']}c] {c['title']}")
+        asg = f" (assigned: {', '.join(c['assignees'])})" if c.get("assignees") else ""
+        print(f"  [{c['verdict']:6s}] #{c['number']} [{c['createdAt']}, {c['comment_count']}c]{asg} {c['title']}")
     return 0
 
 
