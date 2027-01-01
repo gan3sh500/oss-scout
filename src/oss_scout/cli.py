@@ -40,6 +40,23 @@ FEATURE_TITLE_RE = re.compile(
     re.IGNORECASE,
 )
 
+SYNTHETIC_REPRO_RE = re.compile(
+    r"(?:1e3[0-8]|1e2[0-9]|3\.4e38|65504|finfo\([^)]*\)\.(?:max|min|tiny)|float\(['\"](?:inf|-inf|nan)['\"]\))",
+    re.IGNORECASE,
+)
+
+
+def detect_synthetic_repro(text: str) -> list[str]:
+    """Detect extreme/synthetic numeric literals in issue repros that may indicate unreachable diverged states."""
+    if not text:
+        return []
+    seen: list[str] = []
+    for m in SYNTHETIC_REPRO_RE.finditer(text):
+        tok = m.group(0).strip()
+        if tok.lower() not in {s.lower() for s in seen}:
+            seen.append(tok)
+    return seen
+
 
 def _gh_json(*args: str) -> Any:
     proc = subprocess.run(["gh", *args], capture_output=True, text=True)
@@ -215,6 +232,7 @@ def analyze_issue_data(
     body = issue.get("body") or ""
     comments = issue.get("comments") or []
     body_claims = detect_self_claims(body)
+    synthetic_hits = detect_synthetic_repro(body)
     comment_claims: list[dict[str, Any]] = []
     for c in comments:
         hits = detect_self_claims(c.get("body") or "")
@@ -240,12 +258,22 @@ def analyze_issue_data(
     elif linked_prs:
         verdict = "YELLOW"
         reasons.append(f"{len(linked_prs)} closed/merged linked PR(s) in timeline — check why previous attempt closed.")
+    elif synthetic_hits:
+        verdict = "YELLOW"
+        reasons.append(
+            f"Extreme/synthetic repro values detected ({synthetic_hits[:3]}) — verify reachability on realistic non-diverged inputs before fixing."
+        )
     elif len(comments) > 5:
         verdict = "YELLOW"
         reasons.append(f"Active discussion ({len(comments)} comments) — read thread carefully before coding.")
     else:
         verdict = "GREEN"
         reasons.append("No linked PRs in timeline and no self-claim phrases detected.")
+
+    if synthetic_hits and verdict != "YELLOW":
+        reasons.append(
+            f"Note: extreme/synthetic repro values detected ({synthetic_hits[:3]}) — check reachability policy."
+        )
 
     if author_pr_count is not None:
         if author_pr_count == 0:
@@ -261,6 +289,7 @@ def analyze_issue_data(
         "linked_prs": linked_prs,
         "body_claims": body_claims,
         "comment_claims": comment_claims,
+        "synthetic_repro_signals": synthetic_hits,
         "author_prior_prs": author_pr_count,
         "verdict": verdict,
         "reasons": reasons,
@@ -463,6 +492,25 @@ QUIZ_QUESTIONS: list[dict[str, Any]] = [
             "Unsolicited bulk refactors and multi-issue spam drain maintainer review bandwidth. Responding to "
             "real pull (maintainer requests, milestone blockers, crisp public-API bugs) with a minimal, tested "
             "diff after issue-first alignment earns trust and vouching."
+        ),
+    },
+    {
+        "id": "synthetic_reachability",
+        "topic": "Reachability & Real-World Bugs",
+        "question": (
+            "An unclaimed bug report reproduces a kernel NaN using extreme synthetic inputs (e.g., dt_bias=1e37 "
+            "and g=-1e37 canceling each other out) on a hot path. Should you immediately open a PR adding extra masks?"
+        ),
+        "options": [
+            "Yes — any reproducible NaN is automatically worth patching on the hot path.",
+            "Check reachability first: if the defect can only trigger on already-diverged synthetic magnitudes, maintainers often reject hot-path guards as non-issues.",
+            "Fix it silently without mentioning the input magnitudes in the PR.",
+        ],
+        "answer": 1,
+        "explanation": (
+            "High-performance kernel repos follow reachability policies: they let already-diverged states surface "
+            "rather than paying hot-path masking/branch overhead for impossible inputs like 1e37. Always check whether "
+            "a bug is reachable on real, non-diverged model inputs before opening a PR."
         ),
     },
 ]

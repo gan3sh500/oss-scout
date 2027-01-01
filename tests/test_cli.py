@@ -5,6 +5,7 @@ from oss_scout.cli import (
     analyze_roadmap_data,
     classify_pr_title,
     detect_self_claims,
+    detect_synthetic_repro,
     evaluate_quiz_answers,
 )
 
@@ -62,6 +63,15 @@ def test_analyze_issue_data_verdicts():
         author_pr_count=0,
     )
     assert res["verdict"] == "GREEN"
+
+    # Synthetic extreme values (1e37) -> YELLOW reachability warning
+    res = analyze_issue_data(
+        {"number": 5, "title": "Bug", "author": {"login": "u"}, "body": "g = -1e37; b = 1e37", "comments": []},
+        [],
+        author_pr_count=0,
+    )
+    assert res["verdict"] == "YELLOW"
+    assert detect_synthetic_repro("g = -1e37; b = 1e37") == ["1e37"]
 
 
 def test_classify_pr_title():

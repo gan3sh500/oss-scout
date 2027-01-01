@@ -54,8 +54,8 @@ Always cross-check all 4 layers manually before coding:
 3. **Adjacent upstream repos & open PRs**: Search sibling/upstream libraries (e.g., `Liger-Kernel`, `FLA`, `torchtitan`, `finegrained-kernels`, PyTorch core, open FlexAttention PRs) — don't rebuild something already solved upstream.
 4. **Source-of-truth & sibling backends**: Check for generated files (`modular_*.py`), sibling backends (`triton_ascend`, `rocm`), and active branches.
 
-### 4. Apply the Honest Impact Gate (Be Willing to Kill Work Early)
-- **Bug fixes**: Must have a minimal reproduction on `main`, a surgical diff touching the root cause (not a band-aid), and a regression test that fails before and passes after. Prefer public-API bugs over obscure internal-only issues.
+### 4. Apply the Honest Impact & Reachability Gate (Be Willing to Kill Work Early)
+- **Bug fixes**: Must have a minimal reproduction on `main` using **realistic, reachable inputs** (not impossible diverged synthetic values like `1e37` canceling `-1e37` — kernel repos reject hot-path guards for unreachable diverged states), a surgical diff touching the root cause, and a regression test that fails before and passes after. Prefer public-API bugs over obscure internal-only issues.
 - **Performance / kernel PRs**:
   - Benchmark **real end-to-end** (not just isolated micro-ops) and compare against **`torch.compile`** (not just eager).
   - Verify **all modes** (inference, training fwd+bwd, `torch.compile(fullgraph=True)`) and edge cases (`S=0`, `L=1`, non-tile-aligned lengths, non-contiguous strides).
