@@ -30,3 +30,10 @@ Append every new repo policy, false positive, or calibration insight discovered 
 
 1. `oss-scout scan` only checks the target repo — it does **not** automatically search adjacent repos (`Liger-Kernel`, `FLA`, `torchtitan`, `finegrained-kernels`) or unlinked PRs whose title doesn't cross-reference the issue. Always run `gh pr list --search <keywords>` manually.
 2. Self-claim regexes catch common English phrasings but can miss subtle wording (e.g., *"plan to work on this next week"*) or false-positive on quotes. Always read the issue body & comments yourself before acting on a `GREEN` verdict.
+
+## Dogfooding Calibration Log
+
+- **2026-12-31 (`huggingface/kernels-community`)**:
+  1. `Issue-first` returned `no` despite `Vouch-gated: YES` because the PR template uses *"before submitting a PR"* — updated `vouch_gated` to imply `issue_first` and added broader phrases.
+  2. `pulse` classified 13/20 PRs as `other` because `kernels-community` uses `<kernel>: <verb>` titles (`finegrained-fp8: fix ...`, `mamba-ssm: skip ...`) — updated `classify_pr_title` to strip leading `<scope>:` prefixes.
+  3. `scan` surfaced `#1462` (`gpt-oss-triton-kernels: add MoE weight gradient`) as `GREEN` because `FEATURE_TITLE_RE` only matched `^add ` without `<scope>:` and missed *"started working on"* / *"proposed implementation roadmap"* — fixed both regexes.

@@ -28,11 +28,15 @@ SELF_CLAIM_PATTERNS = [
     r"\bwaiting for (maintainer )?approval\b",
     r"\bonce (a )?maintainer (approves|adds|confirms)\b",
     r"\bif (the )?maintainers? agree\b",
+    r"\bi'?d like to propose\b",
+    r"\bproposed implementation roadmap\b",
+    r"\bstarted working on\b",
+    r"\bcurrently working locally\b",
 ]
 _SELF_CLAIM_RE = re.compile("|".join(SELF_CLAIM_PATTERNS), re.IGNORECASE)
 
 FEATURE_TITLE_RE = re.compile(
-    r"^(\[?(feature|rfc|request|tracking|question|docs?)\]?[:\s]|add |support |implement )",
+    r"^(?:[a-z0-9_.\-/ ]+:\s*)?(\[?(feature|rfc|request|tracking|question|docs?)\]?[:\s]|add |support |implement |build for |host )",
     re.IGNORECASE,
 )
 
@@ -94,12 +98,15 @@ def analyze_governance_texts(
     low = combined.lower()
 
     vouch_gated = has_vouched_file or ("vouch" in low and ("auto-closed" in low or "automatically closed" in low))
-    issue_first = any(
+    issue_first = vouch_gated or any(
         p in low
         for p in (
             "open an issue first",
             "open an issue to discuss",
             "issue first",
+            "before submitting a pr",
+            "before opening a pr",
+            "please open an issue",
             "wait for a maintainer",
             "explicit approval from a maintainer",
             "/peft-triage",
@@ -166,16 +173,19 @@ def analyze_governance_texts(
 def classify_pr_title(title: str) -> str:
     t = title.strip()
     low = t.lower()
-    if re.match(r"^(\[fix\]|fix(\(|:|\s))", low) or "prevent " in low or "bug" in low:
-        return "fix"
-    if re.match(r"^(\[perf\]|perf(\(|:|\s))", low) or "optimi" in low or "fuse " in low or "faster" in low:
-        return "perf"
+    # Strip leading "<scope>:" prefix (e.g., "finegrained-fp8: fix ...") while keeping ci/docs/fix/feat/perf tags
     if re.match(r"^(\[docs?\]|docs?(\(|:|\s))", low):
         return "docs"
     if re.match(r"^(\[test\]|\[ci\]|test(\(|:|\s)|ci(\(|:|\s))", low):
         return "test/ci"
-    if re.match(r"^(\[feat\]|feat(\(|:|\s)|add |support )", low):
-        return "feat"
+    scoped = re.sub(r"^[a-z0-9_.\-/ ]+:\s+", "", low, count=1)
+    for text in (low, scoped):
+        if re.match(r"^(\[fix\]|fix(\(|:|\s)|do not |avoid |skip |prevent )", text) or "bug" in text:
+            return "fix"
+        if re.match(r"^(\[perf\]|perf(\(|:|\s)|optimi|fuse |faster|widen |reduce |pipeline )", text):
+            return "perf"
+        if re.match(r"^(\[feat\]|feat(\(|:|\s)|add |support |implement |update for )", text):
+            return "feat"
     return "other"
 
 

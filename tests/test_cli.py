@@ -66,9 +66,13 @@ def test_analyze_issue_data_verdicts():
 
 def test_classify_pr_title():
     assert classify_pr_title("[Fix] Mask padded lanes") == "fix"
+    assert classify_pr_title("finegrained-fp8: fix per-tensor FP8 matmuls") == "fix"
+    assert classify_pr_title("mamba-ssm: skip autotune configs that spill") == "fix"
     assert classify_pr_title("[Perf] Fuse forward state updates") == "perf"
     assert classify_pr_title("docs: update README") == "docs"
+    assert classify_pr_title("CI: disable Windows dispatch") == "test/ci"
     assert classify_pr_title("Add ZONOS3-Mini") == "feat"
+    assert classify_pr_title("rotary: add vectorized ROCm backend") == "feat"
 
 
 def test_analyze_roadmap_data():
