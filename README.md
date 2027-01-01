@@ -29,6 +29,15 @@ cd oss-scout
 pip install -e ".[dev]"
 ```
 
+## What Maintainer Alignment Actually Looks Like
+
+`oss-scout` gathers signals so **you** can apply engineering judgment — no tool can make that call for you. Before writing code, check four things:
+
+1. **Architecture fit**: Does this belong *inside* this repo, or in a companion repo? (For example, `transformers` keeps core modeling pure PyTorch and routes custom GPU kernels through `kernels-community`; small variants often belong inside an existing module rather than a brand-new package.)
+2. **Roadmap & velocity fit**: Does this match what maintainers are actively shipping *now* (`roadmap` + `pulse`), or does it fight an explicit policy or deprecation (e.g., a repo dropping FP16-only fixes or migrating away from a legacy flag)?
+3. **Pull vs. push**: The highest-signal contributions respond to **pull** — a maintainer asking for help on a PR review, a broken public API with a minimal repro, or an unblocked bug with zero PRs — rather than unsolicited **push** (speculative refactors or isolated micro-optimizations without real end-to-end impact).
+4. **Maintenance cost vs. user value**: Every line merged is code maintainers own forever. Ask honestly: *"If I were on call for CI in this repo, would I happily own this diff?"*
+
 ## Commands
 
 ```bash
@@ -36,13 +45,16 @@ pip install -e ".[dev]"
 oss-scout governance huggingface/kernels
 oss-scout governance fla-org/flash-linear-attention
 
-# 2. See what maintainers actually merge fast (last 25 merged PRs)
+# 2. Check roadmaps, open milestones, and active RFC / tracking issues
+oss-scout roadmap fla-org/flash-linear-attention
+
+# 3. See what maintainers actually merge fast (last 25 merged PRs)
 oss-scout pulse fla-org/flash-linear-attention --limit 25
 
-# 3. Run the 4-layer redundancy & self-claim check on one issue
+# 4. Run the 4-layer redundancy & self-claim check on one issue
 oss-scout check-issue fla-org/flash-linear-attention 2459
 
-# 4. Scan recent open issues for genuinely unclaimed bugs (no linked PRs, no self-claims)
+# 5. Scan recent open issues for genuinely unclaimed bugs (no linked PRs, no self-claims)
 oss-scout scan huggingface/peft --limit 25 --json
 ```
 

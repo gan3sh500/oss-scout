@@ -1,6 +1,7 @@
 from oss_scout.cli import (
     analyze_governance_texts,
     analyze_issue_data,
+    analyze_roadmap_data,
     classify_pr_title,
     detect_self_claims,
 )
@@ -66,3 +67,18 @@ def test_classify_pr_title():
     assert classify_pr_title("[Perf] Fuse forward state updates") == "perf"
     assert classify_pr_title("docs: update README") == "docs"
     assert classify_pr_title("Add ZONOS3-Mini") == "feat"
+
+
+def test_analyze_roadmap_data():
+    res = analyze_roadmap_data(
+        roadmap_doc="# Roadmap\nQ1 focus on GDN.",
+        milestones=[{"title": "v0.7", "open_issues": 3, "closed_issues": 10, "due_on": "2027-02-01T00:00:00Z"}],
+        rfcs=[
+            {"number": 10, "title": "[RFC] Low engagement", "comments": [], "updatedAt": "2026-12-01T00:00:00Z"},
+            {"number": 20, "title": "[RFC] High engagement", "comments": [{}, {}], "updatedAt": "2026-12-31T00:00:00Z"},
+        ],
+    )
+    assert res["has_roadmap_doc"] is True
+    assert res["open_milestones"][0]["due_on"] == "2027-02-01"
+    assert res["rfc_and_tracking_issues"][0]["number"] == 20
+    assert len(res["alignment_guidance"]) == 3

@@ -257,6 +257,109 @@ def analyze_issue_data(
     }
 
 
+def analyze_roadmap_data(
+    roadmap_doc: str | None,
+    milestones: list[dict[str, Any]],
+    rfcs: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Summarize roadmap docs, open milestones, and active RFC/tracking issues."""
+    open_milestones = [
+        {
+            "title": m.get("title", ""),
+            "open_issues": m.get("open_issues", 0),
+            "closed_issues": m.get("closed_issues", 0),
+            "due_on": (m.get("due_on") or "")[:10] or None,
+        }
+        for m in milestones
+    ]
+    rfc_items = [
+        {
+            "number": r.get("number"),
+            "title": r.get("title", ""),
+            "comments": len(r.get("comments") or []),
+            "updatedAt": (r.get("updatedAt") or "")[:10],
+        }
+        for r in rfcs
+    ]
+    rfc_items.sort(key=lambda x: x["comments"], reverse=True)
+
+    guidance: list[str] = []
+    if roadmap_doc:
+        guidance.append("Repo has a ROADMAP document — check whether your idea aligns with stated priorities.")
+    if open_milestones:
+        guidance.append("Open milestones show near-term release focus; fixes blocking a milestone get fastest review.")
+    if rfc_items:
+        guidance.append(
+            "Active RFC/tracking issues reveal where maintainers want design alignment BEFORE code — read them first."
+        )
+    if not (roadmap_doc or open_milestones or rfc_items):
+        guidance.append(
+            "No explicit roadmap or open RFCs found — infer maintainer priorities from `oss-scout pulse` (recent merges)."
+        )
+
+    return {
+        "has_roadmap_doc": roadmap_doc is not None,
+        "roadmap_excerpt": (roadmap_doc[:600].strip() if roadmap_doc else None),
+        "open_milestones": open_milestones,
+        "rfc_and_tracking_issues": rfc_items,
+        "alignment_guidance": guidance,
+    }
+
+
+def cmd_roadmap(repo: str, limit: int, as_json: bool) -> int:
+    roadmap_doc = (
+        _gh_file_text(repo, "ROADMAP.md")
+        or _gh_file_text(repo, "docs/ROADMAP.md")
+        or _gh_file_text(repo, "docs/source/roadmap.md")
+    )
+    try:
+        milestones = _gh_json("api", f"repos/{repo}/milestones?state=open&per_page=10")
+    except Exception:
+        milestones = []
+    try:
+        rfcs = _gh_json(
+            "issue",
+            "list",
+            "--repo",
+            repo,
+            "--state",
+            "open",
+            "--search",
+            "roadmap OR RFC OR tracking",
+            "--limit",
+            str(limit),
+            "--json",
+            "number,title,comments,updatedAt",
+        )
+    except Exception:
+        rfcs = []
+
+    result = {"repo": repo, **analyze_roadmap_data(roadmap_doc, milestones, rfcs)}
+    if as_json:
+        print(json.dumps(result, indent=2))
+        return 0
+
+    print(f"=== Roadmap & Priorities: {repo} ===")
+    print(f"  ROADMAP doc     : {'yes' if result['has_roadmap_doc'] else 'no'}")
+    if result["open_milestones"]:
+        print("  Open milestones :")
+        for m in result["open_milestones"][:5]:
+            due = f" (due {m['due_on']})" if m["due_on"] else ""
+            print(f"    - {m['title']}{due}: {m['open_issues']} open / {m['closed_issues']} closed")
+    else:
+        print("  Open milestones : none")
+    if result["rfc_and_tracking_issues"]:
+        print("  Open RFC / roadmap / tracking issues (by engagement):")
+        for r in result["rfc_and_tracking_issues"][:10]:
+            print(f"    #{r['number']} [{r['updatedAt']}, {r['comments']}c] {r['title']}")
+    else:
+        print("  Open RFC / tracking issues: none")
+    print("  How to use this for judgment:")
+    for g in result["alignment_guidance"]:
+        print(f"    - {g}")
+    return 0
+
+
 def cmd_governance(repo: str, as_json: bool) -> int:
     contributing = _gh_file_text(repo, "CONTRIBUTING.md")
     agents = _gh_file_text(repo, "AGENTS.md")
@@ -432,6 +535,11 @@ def main(argv: list[str] | None = None) -> int:
     p_gov.add_argument("repo", help="GitHub repo (owner/name)")
     p_gov.add_argument("--json", action="store_true")
 
+    p_road = sub.add_parser("roadmap", help="Scan ROADMAP docs, open milestones, and RFC/tracking issues.")
+    p_road.add_argument("repo", help="GitHub repo (owner/name)")
+    p_road.add_argument("--limit", type=int, default=15)
+    p_road.add_argument("--json", action="store_true")
+
     p_pulse = sub.add_parser("pulse", help="Analyze recently merged PRs to see maintainer priorities.")
     p_pulse.add_argument("repo", help="GitHub repo (owner/name)")
     p_pulse.add_argument("--limit", type=int, default=25)
@@ -452,6 +560,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd == "governance":
             return cmd_governance(args.repo, args.json)
+        if args.cmd == "roadmap":
+            return cmd_roadmap(args.repo, args.limit, args.json)
         if args.cmd == "pulse":
             return cmd_pulse(args.repo, args.limit, args.json)
         if args.cmd == "check-issue":

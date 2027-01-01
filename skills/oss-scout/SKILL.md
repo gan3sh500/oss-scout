@@ -7,9 +7,18 @@ description: Pre-contribution scouting workflow for large open-source repos. Che
 
 Use `oss-scout` (and manual cross-checks) **before writing any code or opening any issue/PR** in a large open-source repository. The goal is high-signal, mergeable contributions with zero maintainer noise.
 
-> **Self-Improvement & Calibration Rule:**
+> **Self-Improvement & Judgment Rule:**
 > 1. Always read `skills/oss-scout/LEARNINGS.md` before scouting a repo.
-> 2. Never trust automated `GREEN` verdicts blindly — manually cross-check the thread, adjacent upstream repos, and active branches, and append any false positive or new repo quirk to `skills/oss-scout/LEARNINGS.md`.
+> 2. **`oss-scout` is a signal gatherer, not a decision-maker.** Always present the governance, roadmap, pulse, and redundancy evidence clearly so the engineer can exercise their own judgment.
+> 3. Never trust automated `GREEN` verdicts blindly — manually cross-check the thread, adjacent upstream repos, and active branches, and append any false positive or new repo quirk to `skills/oss-scout/LEARNINGS.md`.
+
+## First: Teach & Check Maintainer Alignment
+
+Before picking any task, evaluate these 4 alignment questions with the engineer:
+1. **Architecture Fit**: Does the change belong in this repo or in a companion repo/module? (Respect pure-framework vs. plugin/kernel boundaries; prefer extending existing modules over creating redundant new ones.)
+2. **Roadmap & Policy Fit**: Does it align with open roadmaps, milestones, RFCs, and explicit "won't fix" / deprecation policies — or is it swimming upstream?
+3. **Pull vs. Push**: Is there real maintainer/user pull (an explicit review request, a broken public API, a failing edge case) rather than an unsolicited speculative change?
+4. **Maintenance Cost vs. User Value**: Is the diff minimal, clean, well-tested, and worth owning in CI long-term?
 
 ## Mandatory 5-Step Pre-Contribution Workflow
 
@@ -22,11 +31,12 @@ Verify:
 - **AI-disclosure policy**: Never assume! Some repos explicitly expect AI disclosure; others (e.g., `fla-org/flash-linear-attention` `AGENTS.md`) explicitly **forbid** AI/assistant notices and `Co-Authored-By` trailers in commits/PRs. Follow the repo's exact rule.
 - **Required PR evidence**: Check `.github/pull_request_template.md` for mandatory sections (e.g., same-hardware before/after benchmarks, dependent tests, size limits) and "won't fix" policies.
 
-### 2. Read Maintainer Merge Pulse
+### 2. Scan Roadmaps, RFCs & Maintainer Merge Pulse
 ```bash
+oss-scout roadmap <owner/repo> --json
 oss-scout pulse <owner/repo> --limit 25 --json
 ```
-Look at what actually merged in the last 2–7 days:
+Look at both **stated priorities** (`ROADMAP.md`, open milestones, active RFC/tracking issues) and **revealed priorities** (what actually merged in the last 2–7 days):
 - Fast-merging categories (e.g., surgical masking/OOB fixes, specific backend perf PRs) vs. stalled categories.
 - **Pull-signal pattern**: When proposing a new module/kernel in a companion repo (e.g., `kernels-community`), check if a maintainer already requested it in a downstream PR/issue (`transformers`) and reference that exact thread.
 
