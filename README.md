@@ -41,20 +41,27 @@ pip install -e ".[dev]"
 ## Commands
 
 ```bash
-# 1. Inspect repo governance (vouch gate, issue-first policy, AI-disclosure policy, PR checklist)
+# 0. Take the 5-question interactive quiz to learn what maintainer alignment looks like
+oss-scout quiz
+oss-scout quiz --repo fla-org/flash-linear-attention
+
+# 1. Run an interactive pre-PR readiness check grounded in a live repo (+ optional issue)
+oss-scout readiness fla-org/flash-linear-attention --issue 2457
+
+# 2. Inspect repo governance (vouch gate, issue-first policy, AI-disclosure policy, PR checklist)
 oss-scout governance huggingface/kernels
 oss-scout governance fla-org/flash-linear-attention
 
-# 2. Check roadmaps, open milestones, and active RFC / tracking issues
+# 3. Check roadmaps, open milestones, and active RFC / tracking issues
 oss-scout roadmap fla-org/flash-linear-attention
 
-# 3. See what maintainers actually merge fast (last 25 merged PRs)
+# 4. See what maintainers actually merge fast (last 25 merged PRs)
 oss-scout pulse fla-org/flash-linear-attention --limit 25
 
-# 4. Run the 4-layer redundancy & self-claim check on one issue
+# 5. Run the 4-layer redundancy & self-claim check on one issue
 oss-scout check-issue fla-org/flash-linear-attention 2459
 
-# 5. Scan recent open issues for genuinely unclaimed bugs (no linked PRs, no self-claims)
+# 6. Scan recent open issues for genuinely unclaimed bugs (no linked PRs, no self-claims)
 oss-scout scan huggingface/peft --limit 25 --json
 ```
 

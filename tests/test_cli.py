@@ -1,9 +1,11 @@
 from oss_scout.cli import (
+    QUIZ_QUESTIONS,
     analyze_governance_texts,
     analyze_issue_data,
     analyze_roadmap_data,
     classify_pr_title,
     detect_self_claims,
+    evaluate_quiz_answers,
 )
 
 
@@ -82,3 +84,14 @@ def test_analyze_roadmap_data():
     assert res["open_milestones"][0]["due_on"] == "2027-02-01"
     assert res["rfc_and_tracking_issues"][0]["number"] == 20
     assert len(res["alignment_guidance"]) == 3
+
+
+def test_evaluate_quiz_answers():
+    perfect = [q["answer"] for q in QUIZ_QUESTIONS]
+    graded = evaluate_quiz_answers(perfect)
+    assert graded["score"] == len(QUIZ_QUESTIONS)
+    assert all(r["correct"] for r in graded["results"])
+
+    wrong = [(q["answer"] + 1) % 3 for q in QUIZ_QUESTIONS]
+    graded_wrong = evaluate_quiz_answers(wrong)
+    assert graded_wrong["score"] == 0

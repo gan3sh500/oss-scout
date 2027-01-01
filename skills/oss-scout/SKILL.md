@@ -12,13 +12,15 @@ Use `oss-scout` (and manual cross-checks) **before writing any code or opening a
 > 2. **`oss-scout` is a signal gatherer, not a decision-maker.** Always present the governance, roadmap, pulse, and redundancy evidence clearly so the engineer can exercise their own judgment.
 > 3. Never trust automated `GREEN` verdicts blindly — manually cross-check the thread, adjacent upstream repos, and active branches, and append any false positive or new repo quirk to `skills/oss-scout/LEARNINGS.md`.
 
-## First: Teach & Check Maintainer Alignment
+## First: Teach & Test Maintainer Alignment (Interactive)
 
-Before picking any task, evaluate these 4 alignment questions with the engineer:
-1. **Architecture Fit**: Does the change belong in this repo or in a companion repo/module? (Respect pure-framework vs. plugin/kernel boundaries; prefer extending existing modules over creating redundant new ones.)
-2. **Roadmap & Policy Fit**: Does it align with open roadmaps, milestones, RFCs, and explicit "won't fix" / deprecation policies — or is it swimming upstream?
-3. **Pull vs. Push**: Is there real maintainer/user pull (an explicit review request, a broken public API, a failing edge case) rather than an unsolicited speculative change?
-4. **Maintenance Cost vs. User Value**: Is the diff minimal, clean, well-tested, and worth owning in CI long-term?
+If the user is new to a repo (or hasn't established alignment yet), **don't just dump a checklist — quiz and teach them**:
+- Suggest `oss-scout quiz --repo <owner/repo>` (a 5-question interactive diagnostic built from real OSS traps) or walk them through 3–4 short alignment questions directly in chat before coding:
+  1. **Architecture Fit**: Does the change belong in this repo or in a companion repo/module? (Explain why core repos keep boundaries clean.)
+  2. **Roadmap & Policy Fit**: Does it align with `oss-scout roadmap` (milestones, RFCs) and explicit "won't fix" / deprecation policies — or is it swimming upstream?
+  3. **Pull vs. Push**: Is there real maintainer/user pull (an explicit review request, broken public API, failing edge case) rather than an unsolicited speculative change?
+  4. **Maintenance Cost vs. User Value**: If you were on call for CI in this repo, would you happily own this diff long-term?
+- Before opening any PR/issue, run `oss-scout readiness <owner/repo> [--issue N]` (or ask those 4 readiness questions explicitly) so the engineer makes an informed judgment call.
 
 ## Mandatory 5-Step Pre-Contribution Workflow
 
