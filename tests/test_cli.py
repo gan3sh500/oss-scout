@@ -7,6 +7,7 @@ from oss_scout.cli import (
     detect_self_claims,
     detect_synthetic_repro,
     evaluate_quiz_answers,
+    extract_title_identifiers,
 )
 
 
@@ -18,15 +19,21 @@ def test_detect_self_claims():
 
 def test_analyze_governance_fla_style():
     gov = analyze_governance_texts(
-        contributing="Run pytest and benchmarks.",
+        contributing="No FP16-only numerical fixes; repeat submissions after a warning are blacklisted and closed without review.",
         agents="Do not include tool or assistant identities in branch names, commit messages, PR titles/bodies.",
         pr_template="## Benchmark / NCU\nInclude before/after table.\nExceeds 500 changed lines",
         has_vouched_file=False,
     )
     assert gov["vouch_gated"] is False
+    assert gov["has_blacklist_policy"] is True
+    assert len(gov["hard_rules"]) >= 1
     assert gov["ai_policy"] == "forbid_notices_and_trailers"
     assert gov["requires_benchmarks"] is True
     assert gov["max_pr_lines"] == 500
+    assert extract_title_identifiers("[Fix] Respect ssm_state_indices in fused_recurrent_precond_kda_fwd") == [
+        "ssm_state_indices",
+        "fused_recurrent_precond_kda_fwd",
+    ]
 
 
 def test_analyze_governance_kernels_style():

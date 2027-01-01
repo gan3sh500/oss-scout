@@ -104,6 +104,47 @@ def detect_self_claims(text: str) -> list[str]:
     return seen
 
 
+HARD_RULE_RE = re.compile(
+    r"(?:blacklist|declined without merge|public warning|do not approve or merge|closed without review|"
+    r"no busywork|no fp16-only|not accepted|automatically closed|auto-closed|reachability)",
+    re.IGNORECASE,
+)
+
+
+def extract_hard_rules(texts: list[str | None]) -> list[str]:
+    """Extract lines describing blacklist, warning, auto-close, or decline policies."""
+    rules: list[str] = []
+    seen: set[str] = set()
+    for text in texts:
+        if not text:
+            continue
+        for raw_line in text.splitlines():
+            line = re.sub(r"\s+", " ", raw_line).strip(" -*>#")
+            if len(line) < 20:
+                continue
+            if HARD_RULE_RE.search(line):
+                snippet = line[:200] + ("..." if len(line) > 200 else "")
+                key = snippet.lower()
+                if key not in seen:
+                    seen.add(key)
+                    rules.append(snippet)
+            if len(rules) >= 6:
+                return rules
+    return rules
+
+
+def extract_title_identifiers(title: str) -> list[str]:
+    """Extract distinctive snake_case or CamelCase identifiers from an issue title for unlinked PR search."""
+    tokens = re.findall(r"`?([A-Za-z_][A-Za-z0-9_]{6,})`?", title)
+    out: list[str] = []
+    stop = {"through", "without", "between", "default", "returns", "instead", "support", "failure", "failing", "warning"}
+    for t in tokens:
+        if ("_" in t or re.search(r"[a-z][A-Z]", t)) and t.lower() not in stop:
+            if t.lower() not in {x.lower() for x in out}:
+                out.append(t)
+    return out[:3]
+
+
 def analyze_governance_texts(
     contributing: str | None,
     agents: str | None,
@@ -115,6 +156,8 @@ def analyze_governance_texts(
     low = combined.lower()
 
     vouch_gated = has_vouched_file or ("vouch" in low and ("auto-closed" in low or "automatically closed" in low))
+    has_blacklist_policy = "blacklist" in low or "closed without review" in low
+    hard_rules = extract_hard_rules([contributing, agents, pr_template])
     issue_first = vouch_gated or any(
         p in low
         for p in (
@@ -165,6 +208,8 @@ def analyze_governance_texts(
     warnings: list[str] = []
     if vouch_gated:
         warnings.append("PRs from non-vouched contributors may be auto-closed; open an issue first.")
+    if has_blacklist_policy:
+        warnings.append("Repo has an explicit review-blacklist policy! Verify reachability & hard rules before opening any PR.")
     if issue_first:
         warnings.append("Repo requests issue-first alignment before opening a PR.")
     if ai_policy == "forbid_notices_and_trailers":
@@ -179,10 +224,12 @@ def analyze_governance_texts(
         "has_agents_md": agents is not None,
         "has_pr_template": pr_template is not None,
         "vouch_gated": vouch_gated,
+        "has_blacklist_policy": has_blacklist_policy,
         "issue_first": issue_first,
         "ai_policy": ai_policy,
         "requires_benchmarks": requires_benchmarks,
         "max_pr_lines": max_pr_lines,
+        "hard_rules": hard_rules,
         "warnings": warnings,
     }
 
@@ -658,6 +705,7 @@ def cmd_governance(repo: str, as_json: bool) -> int:
     print(f"  AGENTS.md       : {'yes' if result['has_agents_md'] else 'no'}")
     print(f"  PR template     : {'yes' if result['has_pr_template'] else 'no'}")
     print(f"  Vouch-gated     : {'YES' if result['vouch_gated'] else 'no'}")
+    print(f"  Blacklist policy: {'YES' if result['has_blacklist_policy'] else 'no'}")
     print(f"  Issue-first     : {'YES' if result['issue_first'] else 'no'}")
     print(f"  AI policy       : {result['ai_policy']}")
     print(f"  Benchmarks req  : {'YES' if result['requires_benchmarks'] else 'no'}")
@@ -667,6 +715,10 @@ def cmd_governance(repo: str, as_json: bool) -> int:
         print("  Notes:")
         for w in result["warnings"]:
             print(f"    - {w}")
+    if result["hard_rules"]:
+        print("  Hard rules / decline & blacklist policies (from repo docs):")
+        for hr in result["hard_rules"]:
+            print(f"    ! {hr}")
     return 0
 
 
@@ -749,15 +801,46 @@ def cmd_check_issue(repo: str, number: int, as_json: bool) -> int:
         except Exception:
             author_pr_count = None
 
-    result = {"repo": repo, **analyze_issue_data(issue, timeline, author_pr_count)}
+    # Also search open PRs by distinctive identifiers from the title to catch unlinked PRs (e.g. opened before the issue)
+    unlinked_open_prs: list[dict[str, Any]] = []
+    title_ids = extract_title_identifiers(issue.get("title", ""))
+    if title_ids:
+        try:
+            open_prs = _gh_json("pr", "list", "--repo", repo, "--state", "open", "--limit", "100", "--json", "number,title")
+            for pr in open_prs:
+                pt = pr.get("title", "").lower()
+                if any(tok.lower() in pt for tok in title_ids):
+                    unlinked_open_prs.append({"number": pr["number"], "state": "open", "title": pr["title"]})
+        except Exception:
+            pass
+
+    analysis = analyze_issue_data(issue, timeline, author_pr_count)
+    linked_nums = {p["number"] for p in analysis["linked_prs"]}
+    extra_unlinked = [p for p in unlinked_open_prs if p["number"] not in linked_nums]
+    if extra_unlinked:
+        analysis["unlinked_open_prs"] = extra_unlinked
+        if analysis["verdict"] != "RED":
+            analysis["verdict"] = "RED"
+        analysis["reasons"].insert(
+            0, f"{len(extra_unlinked)} potential unlinked open PR(s) match title identifier(s) {title_ids}."
+        )
+    else:
+        analysis["unlinked_open_prs"] = []
+
+    result = {"repo": repo, **analysis}
     if as_json:
         print(json.dumps(result, indent=2))
         return 0
 
     print(f"=== {repo}#{number}: [{result['verdict']}] {result['title']} ===")
-    print(f"  Author: {result['author']} | Comments: {result['comment_count']} | Linked PRs: {len(result['linked_prs'])}")
+    print(
+        f"  Author: {result['author']} | Comments: {result['comment_count']} | "
+        f"Linked PRs: {len(result['linked_prs'])} | Unlinked open PRs: {len(result['unlinked_open_prs'])}"
+    )
     for pr in result["linked_prs"]:
         print(f"    Linked PR #{pr['number']} [{pr['state']}] {pr['title']}")
+    for pr in result["unlinked_open_prs"]:
+        print(f"    Unlinked open PR #{pr['number']} {pr['title']}")
     for r in result["reasons"]:
         print(f"  - {r}")
     return 0

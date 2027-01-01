@@ -29,7 +29,7 @@ If the user is new to a repo (or hasn't established alignment yet), **don't just
 oss-scout governance <owner/repo> --json
 ```
 Verify:
-- **Vouch / Triage gate**: Does the repo auto-close non-vouched PRs (`.github/VOUCHED.td`) or require `/triage approved`? If yes, **always open an issue first** and wait for approval.
+- **Vouch / Triage / Blacklist gate**: Does the repo auto-close non-vouched PRs (`.github/VOUCHED.td`), require `/triage approved`, or enforce a **review-blacklist / warning policy** (e.g., FLA's `#2216` FP16/non-real-problem blacklist where repeat warnings get your account permanently auto-closed)? Read every line under `Hard rules / decline & blacklist policies` and make sure your PR **never** violates them.
 - **AI-disclosure policy**: Never assume! Some repos explicitly expect AI disclosure; others (e.g., `fla-org/flash-linear-attention` `AGENTS.md`) explicitly **forbid** AI/assistant notices and `Co-Authored-By` trailers in commits/PRs. Follow the repo's exact rule.
 - **Required PR evidence**: Check `.github/pull_request_template.md` for mandatory sections (e.g., same-hardware before/after benchmarks, dependent tests, size limits) and "won't fix" policies.
 

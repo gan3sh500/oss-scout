@@ -39,3 +39,6 @@ Append every new repo policy, false positive, or calibration insight discovered 
   3. `scan` surfaced `#1462` (`gpt-oss-triton-kernels: add MoE weight gradient`) as `GREEN` because `FEATURE_TITLE_RE` only matched `^add ` without `<scope>:` and missed *"started working on"* / *"proposed implementation roadmap"* — fixed both regexes.
 - **2026-12-31 (`fla-org/flash-linear-attention#2459` / PR `#2465`)**:
   - **Reachability policy**: FLA rejects hot-path kernel guards for bugs that only trigger on already-diverged synthetic magnitudes (e.g., `#2459` used `g = -1e37, dt_bias = 1e37` canceling out). Added `detect_synthetic_repro()` to `oss-scout check-issue` (downgrading such issues to `YELLOW` with a reachability warning) and added Question #6 (`synthetic_reachability`) to `oss-scout quiz`.
+- **2026-12-31 (`fla-org/flash-linear-attention#2267` / `#2251` & blacklist policy)**:
+  - **Review blacklist policy**: FLA explicitly warns and then blacklists accounts that submit PRs violating `#2216` / non-real-problem rules (saw `#2332` and `#2133` auto-closed for this). Added `has_blacklist_policy` + `extract_hard_rules()` to `oss-scout governance`.
+  - **Unlinked open PRs**: `#2251` was opened *before* `#2267`, so it never appeared in `#2267`'s timeline. Added `extract_title_identifiers()` + open-PR matching to `oss-scout check-issue`.
