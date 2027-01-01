@@ -28,6 +28,7 @@ SELF_CLAIM_PATTERNS = [
     r"\bi'?ll fix (it|this)\b",
     r"\bi'?ll prepare a fix\b",
     r"\bprepare a (minimal )?fix\b",
+    r"\bprepared a (minimal )?(fix|patch)\b",
     r"\bi'?m working on (it|this)\b",
     r"\bwork on this issue\b",
     r"\bassign (it|this|the issue) to me\b",
@@ -43,7 +44,7 @@ SELF_CLAIM_PATTERNS = [
 _SELF_CLAIM_RE = re.compile("|".join(SELF_CLAIM_PATTERNS), re.IGNORECASE)
 
 FEATURE_TITLE_RE = re.compile(
-    r"^(?:[a-z0-9_.\-/ ]+:\s*)?(\[?(feature|rfc|request|tracking|question|docs?)\]?[:\s]|add |support |implement |build for |host )",
+    r"^(?:(?:\[(?!bug\b)[^\]]+\]\s*)*?|(?:[a-z0-9_.\-/ ]+:\s*))(\[?(feature|feat|rfc|roadmap|request|tracking|question|docs?)\]?[:\s]|add |support |implement |build for |host )",
     re.IGNORECASE,
 )
 

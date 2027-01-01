@@ -25,6 +25,10 @@ Append every new repo policy, false positive, or calibration insight discovered 
   - Check here before building fused LLM/RL loss or norm kernels (already includes `LigerMHC`, `LigerFusedLinearGRPOLoss`, `LigerFusedLinearCrossEntropy`, `LigerRMSNorm`, etc.).
 - **`pytorch/torchtitan`**:
   - Already owns distributed Triton symmetric-MM Muon kernels (`DistMuon` + FlexShard).
+- **`sgl-project/sglang`**:
+  - Very fast median merge time (~2.2 h), no vouch gate, **but maintainers are currently overloaded on CI & review bandwidth** and actively closing bulk static-scan / speculative defensive PRs (`#55768` comment by `BBuf`, 2026-12-23): only submit focused PRs tied to real serving issues with concrete reproductions.
+  - **`AGENTS.md` test policy**: Defaults to **no new committed unit test file per PR** — verify with existing registered tests, `/rerun-test`, or a throwaway script outside the repo; never add fake `sys.modules` stubs or accelerator-specific logic in CPU CI.
+  - Most recent 0-comment `[Bug]` issues already have an open PR opened immediately by the reporter (22/25 checked had open linked PRs in timeline). Also check whether older `good first issue` bugs are already fixed on `main` (e.g., `#7433` Kimi-VL already migrated to `VisionAttention`).
 
 ## Known Heuristic Limitations (Manual Cross-Check Required)
 
@@ -45,3 +49,7 @@ Append every new repo policy, false positive, or calibration insight discovered 
 - **2026-12-31 (`vllm-project/vllm#79367` & `#79457`)**:
   - `scan` marked both as `GREEN` even though commenters wrote *"I'd like to take this and send a fix"* (`#79367`) and *"I'd like to take this on... I'll prepare a fix"* (`#79457`). Added those claim phrases (`like to take this`, `take this on/up`, `pick this up`, `send a fix`, `I'll fix it`, `prepare a fix`) to `SELF_CLAIM_PATTERNS`.
   - Also added `docs/contributing/README.md` (vLLM) and `.github/PULL_REQUEST_TEMPLATE/default.md` (PyTorch) fallback paths to `governance`.
+- **2026-12-31 (`sgl-project/sglang`)**:
+  - Multi-tag roadmap issues (`[NPU] [Roadmap] ...`) slipped past `FEATURE_TITLE_RE` because it only stripped one prefix and didn't include `roadmap` — updated `FEATURE_TITLE_RE` to skip multiple non-`[Bug]` leading `[Tag]` prefixes and match `roadmap`/`feat`.
+  - `#53215` returned `GREEN` because the commenter wrote *"prepared a patch..."* (past tense without *"I have"*) — added `prepared a (minimal )?(fix|patch)` to `SELF_CLAIM_PATTERNS`.
+  - Note: GitHub search's `-linked:pr` only filters `Closes #N` keywords, NOT timeline cross-references — `oss-scout`'s timeline API check caught 10+ open PRs that `-linked:pr` missed.

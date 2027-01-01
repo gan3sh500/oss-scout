@@ -1,4 +1,5 @@
 from oss_scout.cli import (
+    FEATURE_TITLE_RE,
     QUIZ_QUESTIONS,
     analyze_governance_texts,
     analyze_issue_data,
@@ -16,7 +17,15 @@ def test_detect_self_claims():
     assert detect_self_claims("I'd like to provide the PR myself once a maintainer adds /peft-triage approved.")
     assert detect_self_claims("I'd like to take this and send a fix.")
     assert detect_self_claims("I'd like to take this on. I'll prepare a fix with a regression test.")
+    assert detect_self_claims("prepared a patch widening the optional FA4 import guard")
     assert detect_self_claims("I reproduced this. No PR yet.") == []
+
+
+def test_feature_title_filter():
+    assert FEATURE_TITLE_RE.search("[NPU] [Roadmap] Ascend Q1 tracking")
+    assert FEATURE_TITLE_RE.search("gpt-oss-triton-kernels: add MoE weight gradient")
+    assert FEATURE_TITLE_RE.search("[Feature] Add new backend")
+    assert FEATURE_TITLE_RE.search("[Bug] Support for X crashes") is None
 
 
 def test_analyze_governance_fla_style():
