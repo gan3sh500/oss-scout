@@ -118,6 +118,12 @@ HARD_RULE_RE = re.compile(
     re.IGNORECASE,
 )
 
+MAINTENANCE_MODE_RE = re.compile(
+    r"(?:maintenance mode|minimizing new feature development|no longer actively maintained|"
+    r"this repository is archived|deprecated in favor of|consolidating [a-z0-9 ]+ development in other repositories)",
+    re.IGNORECASE,
+)
+
 
 def extract_hard_rules(texts: list[str | None]) -> list[str]:
     """Extract lines describing blacklist, warning, auto-close, or decline policies."""
@@ -153,15 +159,34 @@ def extract_title_identifiers(title: str) -> list[str]:
     return out[:3]
 
 
+def extract_issue_identifiers(title: str, body: str = "") -> list[str]:
+    """Extract distinctive symbols from title AND backticked symbols in the leading body text."""
+    out = list(extract_title_identifiers(title))
+    seen = {x.lower() for x in out}
+    stop = {"through", "without", "between", "default", "returns", "instead", "support", "failure", "failing", "warning", "float32", "bfloat16", "float16", "cuda_launch_blocking"}
+    if body:
+        for tok in re.findall(r"`([A-Za-z_][A-Za-z0-9_]{7,})`", body[:1500]):
+            if ("_" in tok or re.search(r"[a-z][A-Z]", tok)) and tok.lower() not in stop:
+                if tok.lower() not in seen:
+                    seen.add(tok.lower())
+                    out.append(tok)
+            if len(out) >= 5:
+                break
+    return out
+
+
 def analyze_governance_texts(
     contributing: str | None,
     agents: str | None,
     pr_template: str | None,
     has_vouched_file: bool,
+    readme: str | None = None,
 ) -> dict[str, Any]:
     """Extract governance signals from repo documentation files."""
     combined = "\n".join(t for t in (contributing, agents, pr_template) if t)
     low = combined.lower()
+    readme_head = (readme or "")[:4000]
+    maintenance_mode = bool(MAINTENANCE_MODE_RE.search(readme_head) or MAINTENANCE_MODE_RE.search(combined))
 
     vouch_gated = has_vouched_file or ("vouch" in low and ("auto-closed" in low or "automatically closed" in low))
     has_blacklist_policy = "blacklist" in low or "closed without review" in low
@@ -214,6 +239,8 @@ def analyze_governance_texts(
     max_pr_lines = int(size_match.group(1)) if size_match else None
 
     warnings: list[str] = []
+    if maintenance_mode:
+        warnings.append("Repo README/docs indicate MAINTENANCE MODE or deprecation — maintainers may decline non-critical PRs.")
     if vouch_gated:
         warnings.append("PRs from non-vouched contributors may be auto-closed; open an issue first.")
     if has_blacklist_policy:
@@ -231,6 +258,7 @@ def analyze_governance_texts(
         "has_contributing": contributing is not None,
         "has_agents_md": agents is not None,
         "has_pr_template": pr_template is not None,
+        "maintenance_mode": maintenance_mode,
         "vouch_gated": vouch_gated,
         "has_blacklist_policy": has_blacklist_policy,
         "issue_first": issue_first,
@@ -707,8 +735,9 @@ def cmd_governance(repo: str, as_json: bool) -> int:
         or _gh_file_text(repo, ".github/PULL_REQUEST_TEMPLATE.md")
         or _gh_file_text(repo, ".github/PULL_REQUEST_TEMPLATE/default.md")
     )
+    readme = _gh_file_text(repo, "README.md")
     has_vouched = _gh_path_exists(repo, ".github/VOUCHED.td")
-    result = {"repo": repo, **analyze_governance_texts(contributing, agents, pr_template, has_vouched)}
+    result = {"repo": repo, **analyze_governance_texts(contributing, agents, pr_template, has_vouched, readme=readme)}
 
     if as_json:
         print(json.dumps(result, indent=2))
@@ -718,6 +747,8 @@ def cmd_governance(repo: str, as_json: bool) -> int:
     print(f"  CONTRIBUTING.md : {'yes' if result['has_contributing'] else 'no'}")
     print(f"  AGENTS.md       : {'yes' if result['has_agents_md'] else 'no'}")
     print(f"  PR template     : {'yes' if result['has_pr_template'] else 'no'}")
+    if result["maintenance_mode"]:
+        print("  Maintenance mode: YES (see README!)")
     print(f"  Vouch-gated     : {'YES' if result['vouch_gated'] else 'no'}")
     print(f"  Blacklist policy: {'YES' if result['has_blacklist_policy'] else 'no'}")
     print(f"  Issue-first     : {'YES' if result['issue_first'] else 'no'}")
@@ -815,15 +846,29 @@ def cmd_check_issue(repo: str, number: int, as_json: bool) -> int:
         except Exception:
             author_pr_count = None
 
-    # Also search open PRs by distinctive identifiers from the title to catch unlinked PRs (e.g. opened before the issue)
+    # Also search ALL open PRs by distinctive identifiers from title + leading body to catch unlinked PRs
     unlinked_open_prs: list[dict[str, Any]] = []
-    title_ids = extract_title_identifiers(issue.get("title", ""))
-    if title_ids:
+    issue_ids = extract_issue_identifiers(issue.get("title", ""), issue.get("body", "") or "")
+    if issue_ids:
         try:
-            open_prs = _gh_json("pr", "list", "--repo", repo, "--state", "open", "--limit", "100", "--json", "number,title")
+            search_q = " OR ".join(issue_ids[:4])
+            open_prs = _gh_json(
+                "pr",
+                "list",
+                "--repo",
+                repo,
+                "--state",
+                "open",
+                "--search",
+                search_q,
+                "--limit",
+                "15",
+                "--json",
+                "number,title",
+            )
             for pr in open_prs:
                 pt = pr.get("title", "").lower()
-                if any(tok.lower() in pt for tok in title_ids):
+                if any(tok.lower() in pt for tok in issue_ids):
                     unlinked_open_prs.append({"number": pr["number"], "state": "open", "title": pr["title"]})
         except Exception:
             pass
@@ -836,7 +881,7 @@ def cmd_check_issue(repo: str, number: int, as_json: bool) -> int:
         if analysis["verdict"] != "RED":
             analysis["verdict"] = "RED"
         analysis["reasons"].insert(
-            0, f"{len(extra_unlinked)} potential unlinked open PR(s) match title identifier(s) {title_ids}."
+            0, f"{len(extra_unlinked)} potential unlinked open PR(s) match issue identifier(s) {issue_ids}."
         )
     else:
         analysis["unlinked_open_prs"] = []

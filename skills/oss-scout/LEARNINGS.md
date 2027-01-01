@@ -25,6 +25,8 @@ Append every new repo policy, false positive, or calibration insight discovered 
   - Check here before building fused LLM/RL loss or norm kernels (already includes `LigerMHC`, `LigerFusedLinearGRPOLoss`, `LigerFusedLinearCrossEntropy`, `LigerRMSNorm`, etc.).
 - **`pytorch/torchtitan`**:
   - Already owns distributed Triton symmetric-MM Muon kernels (`DistMuon` + FlexShard).
+- **`pytorch/ao`** (`torchao`):
+  - **IN MAINTENANCE MODE** (announced in `README.md` and confirmed by maintainer `jerryzh168` on `#4614`, 2026-12-22): minimizing new features, consolidating primitives into `torch` and workflows into `torchtitan`; maintainers explicitly ask contributors *not* to fix bugs unless they hit them in their own project. Meta CLA required.
 - **`sgl-project/sglang`**:
   - Very fast median merge time (~2.2 h), no vouch gate, **but maintainers are currently overloaded on CI & review bandwidth** and actively closing bulk static-scan / speculative defensive PRs (`#55768` comment by `BBuf`, 2026-12-23): only submit focused PRs tied to real serving issues with concrete reproductions.
   - **`AGENTS.md` test policy**: Defaults to **no new committed unit test file per PR** — verify with existing registered tests, `/rerun-test`, or a throwaway script outside the repo; never add fake `sys.modules` stubs or accelerator-specific logic in CPU CI.
@@ -53,3 +55,6 @@ Append every new repo policy, false positive, or calibration insight discovered 
   - Multi-tag roadmap issues (`[NPU] [Roadmap] ...`) slipped past `FEATURE_TITLE_RE` because it only stripped one prefix and didn't include `roadmap` — updated `FEATURE_TITLE_RE` to skip multiple non-`[Bug]` leading `[Tag]` prefixes and match `roadmap`/`feat`.
   - `#53215` returned `GREEN` because the commenter wrote *"prepared a patch..."* (past tense without *"I have"*) — added `prepared a (minimal )?(fix|patch)` to `SELF_CLAIM_PATTERNS`.
   - Note: GitHub search's `-linked:pr` only filters `Closes #N` keywords, NOT timeline cross-references — `oss-scout`'s timeline API check caught 10+ open PRs that `-linked:pr` missed.
+- **2026-12-31 (`flashinfer-ai/flashinfer#11650` & `pytorch/ao`)**:
+  - `flashinfer#11650` (title: `min_p_sampling_from_probs`) returned `GREEN` because the unlinked open PR `#10973` (from Dec 16, >100 PRs back) used the C++ kernel name `MinPSamplingFromProbKernel` from the issue body — upgraded `check-issue` to extract backticked body symbols (`extract_issue_identifiers`) and search all open PRs via `--search "id1 OR id2"`.
+  - `pytorch/ao` is in **maintenance mode** (banner in `README.md` + `jerryzh168` on `#4614`) — upgraded `governance` to scan `README.md` for maintenance-mode / deprecation notices.

@@ -8,6 +8,7 @@ from oss_scout.cli import (
     detect_self_claims,
     detect_synthetic_repro,
     evaluate_quiz_answers,
+    extract_issue_identifiers,
     extract_title_identifiers,
 )
 
@@ -57,6 +58,24 @@ def test_analyze_governance_kernels_style():
     assert gov["vouch_gated"] is True
     assert gov["issue_first"] is True
     assert gov["ai_policy"] == "require_disclosure"
+    assert gov["maintenance_mode"] is False
+
+
+def test_maintenance_mode_and_body_identifiers():
+    gov = analyze_governance_texts(
+        contributing="",
+        agents=None,
+        pr_template=None,
+        has_vouched_file=False,
+        readme="> We are minimizing new feature development in torchao, and consolidating quantization development in other repositories.",
+    )
+    assert gov["maintenance_mode"] is True
+    ids = extract_issue_identifiers(
+        "[Bug] `min_p_sampling_from_probs`: admits zero-prob tokens",
+        "`MinPSamplingFromProbKernel` filters candidates with >= pivot.",
+    )
+    assert "min_p_sampling_from_probs" in ids
+    assert "MinPSamplingFromProbKernel" in ids
 
 
 def test_analyze_issue_data_verdicts():
